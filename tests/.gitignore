@@ -1,0 +1,19 @@
+# Local Environment Configurations
+.env
+
+# Python Virtual Environments
+venv/
+env/
+ENV/
+
+# Python caching and compiled bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Editor and OS specific junk
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
