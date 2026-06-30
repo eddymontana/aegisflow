@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "aegisflow-secure-vault": {
+      "command": "python",
+      "args": [
+        "C:/Users/user/Desktop/aegisflow/mcp_server/secure_vault.py"
+      ],
+      "env": {
+        "PYTHONPATH": "C:/Users/user/Desktop/aegisflow"
+      }
+    }
+  }
+}
