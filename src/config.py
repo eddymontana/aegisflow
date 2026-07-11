@@ -1,4 +1,6 @@
 import os
+import threading
+from typing import Optional
 from dotenv import load_dotenv
 from google import genai
 
@@ -11,13 +13,34 @@ os.environ["HTTPS_PROXY"] = ""
 os.environ["http_proxy"] = ""
 os.environ["https_proxy"] = ""
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# =====================================================================
+# THREAD-SAFE CLIENT INITIALIZATION LAYER (Enterprise Singleton Pattern)
+# =====================================================================
 
-if not GEMINI_API_KEY:
-    raise ValueError(
-        "CRITICAL ERROR: GEMINI_API_KEY is missing from your environment configuration. "
-        "Please check your root .env file."
-    )
+_client_lock = threading.Lock()
+_global_client_instance: Optional[genai.Client] = None
 
-# Initialize standard client simply - the proxy overrides above handle the socket layer natively
-client = genai.Client(api_key=GEMINI_API_KEY)
+def get_genai_client() -> genai.Client:
+    """
+    Returns a thread-safe, cached singleton instance of the Google GenAI Client.
+    Guarantees connection pool recycling across concurrent async agent loops.
+    """
+    global _global_client_instance
+    
+    if _global_client_instance is None:
+        with _client_lock:
+            # Double-checked locking pattern to avoid race conditions
+            if _global_client_instance is None:
+                api_key = os.getenv("GEMINI_API_KEY")
+                if not api_key:
+                    raise KeyError(
+                        "CRITICAL CONFIGURATION ERROR: 'GEMINI_API_KEY' not found in system environment. "
+                        "Please verify your local root .env file setup."
+                    )
+                # Instantiating the official google-genai client structure
+                _global_client_instance = genai.Client(api_key=api_key)
+                
+    return _global_client_instance
+
+# Export the active client directly to maintain clean API contracts with agent_graph.py
+client = get_genai_client()

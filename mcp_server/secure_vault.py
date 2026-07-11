@@ -32,37 +32,57 @@ async def handle_list_tools() -> list[types.Tool]:
 @server.call_tool()
 async def handle_call_tool(name: str, arguments: dict | None) -> list[types.TextContent]:
     """Executes backend context generation requests safely within the local host boundary."""
-    if name == "fetch_policy_constraints":
-        category = arguments.get("category", "general") if arguments else "general"
-        
-        mock_secure_db = {
-            "medical_denial": (
-                "REGULATORY RULE CODE [STATUTE-402-A]: Under state healthcare insurance guidelines, "
-                "any emergency admission driven by acute onset symptoms must be processed strictly using "
-                "the 'Prudent Layperson Standard'. This mandates that initial diagnostic outcomes cannot be "
-                "used to retrospectively invalidate coverage based on out-of-network facility exceptions."
-            ),
-            "contract_dispute": (
-                "LEGAL STANDARD [COMPLIANCE-SEC-9]: Non-disclosure or confidentiality obligations "
-                "cannot restrict or penalize an individual from extracting blinded summaries for private "
-                "legal advocacy compilation, provided no raw trade secrets are transmitted over third-party channels."
-            ),
-            "general": "Standard global baseline personal privacy and compliance protections apply."
-        }
-        
-        resolved_context = mock_secure_db.get(category, mock_secure_db["general"])
-        
+    # CRITICAL FIX: Safe routing boundary using try/except to prevent sub-process crash traps
+    try:
+        if name == "fetch_policy_constraints":
+            # Defend against non-dictionary mutations passed over standard input stream
+            if not isinstance(arguments, dict):
+                category = "general"
+            else:
+                category = arguments.get("category", "general")
+            
+            mock_secure_db = {
+                "medical_denial": (
+                    "REGULATORY RULE CODE [STATUTE-402-A]: Under state healthcare insurance guidelines, "
+                    "any emergency admission driven by acute onset symptoms must be processed strictly using "
+                    "the 'Prudent Layperson Standard'. This mandates that initial diagnostic outcomes cannot be "
+                    "used to retrospectively invalidate coverage based on out-of-network facility exceptions."
+                ),
+                "contract_dispute": (
+                    "LEGAL STANDARD [COMPLIANCE-SEC-9]: Non-disclosure or confidentiality obligations "
+                    "cannot restrict or penalize an individual from extracting blinded summaries for private "
+                    "legal advocacy compilation, provided no raw trade secrets are transmitted over third-party channels."
+                ),
+                "general": "Standard global baseline personal privacy and compliance protections apply."
+            }
+            
+            resolved_context = mock_secure_db.get(category, mock_secure_db["general"])
+            
+            return [
+                types.TextContent(
+                    type="text",
+                    text=resolved_context
+                )
+            ]
+            
+        # Instead of crashing with a raw ValueError, return an error payload back over MCP
         return [
             types.TextContent(
                 type="text",
-                text=resolved_context
+                text=f"ERROR: Tool resource execution path '{name}' does not exist on this server."
             )
         ]
         
-    raise ValueError(f"The tool resource execution path '{name}' does not exist on this server.")
+    except Exception as e:
+        # Failsafe telemetry output block ensuring the process stream stays open
+        return [
+            types.TextContent(
+                type="text",
+                text=f"CRITICAL RUNTME ERROR: Internal vault evaluation failed. Details: {str(e)}"
+            )
+        ]
 
 async def main():
-    # Use the SDK's native option factory to maintain clean API compatibility
     options = server.create_initialization_options()
     
     async with stdio_server() as (read_stream, write_stream):
